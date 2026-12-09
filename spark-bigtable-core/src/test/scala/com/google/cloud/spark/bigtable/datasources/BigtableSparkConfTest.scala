@@ -93,4 +93,80 @@ class BigtableSparkConfTest extends AnyFunSuite
     assert(conf.bigtableClientConfig.customAuthConfig.providerArgs.get("spark.bigtable.auth.credentials_provider.args.param1").contains("some-param"))
     assert(conf.bigtableClientConfig.customAuthConfig.providerArgs.get("spark.bigtable.auth.credentials_provider.args.param2").contains("another-param"))
   }
+
+  test("String forms mask custom auth provider arguments") {
+    val argKey = "spark.bigtable.auth.credentials_provider.args.param1"
+    val argValue = "do-not-print-me"
+
+    val conf = BigtableSparkConfBuilder()
+      .fromMap(
+        Map(
+          "spark.bigtable.auth.credentials_provider" -> "some-class",
+          argKey -> argValue
+        )
+      )
+      .setProjectId("some-project")
+      .setInstanceId("some-instance")
+      .build()
+
+    // BigtableClientConfig is the string that the connector logs. BigtableSparkConf is
+    // the public object that users of the RDD API hold and may print themselves.
+    val stringForms = Seq(
+      conf.bigtableClientConfig.customAuthConfig.toString,
+      conf.bigtableClientConfig.toString,
+      conf.toString
+    )
+
+    stringForms.foreach { stringForm =>
+      assert(!stringForm.contains(argValue))
+      assert(stringForm.contains(s"$argKey -> *****"))
+    }
+  }
+
+  test("String forms mask arguments passed to setCustomAuthenticationProvider") {
+    // Users of the RDD API choose the argument names, so masking cannot depend on them.
+    val conf = BigtableSparkConfBuilder()
+      .setProjectId("some-project")
+      .setInstanceId("some-instance")
+      .setCustomAuthenticationProvider(
+        "some-class",
+        Map("token" -> "first-secret-value", "key-file" -> "second-secret-value")
+      )
+      .build()
+
+    // BigtableRDD rebuilds the config with toBuilder before it creates a client.
+    val stringForms = Seq(
+      conf.bigtableClientConfig.customAuthConfig.toString,
+      conf.bigtableClientConfig.toString,
+      conf.toString,
+      conf.toBuilder.build().toString
+    )
+
+    stringForms.foreach { stringForm =>
+      assert(!stringForm.contains("first-secret-value"))
+      assert(!stringForm.contains("second-secret-value"))
+      assert(stringForm.contains("token -> *****"))
+      assert(stringForm.contains("key-file -> *****"))
+    }
+  }
+
+  test("String forms print null provider arguments instead of failing") {
+    // setCustomAuthenticationProvider accepts null. The connector logs the string of
+    // such a config too, so building that string must not throw.
+    val conf = BigtableSparkConfBuilder()
+      .setProjectId("some-project")
+      .setInstanceId("some-instance")
+      .setCustomAuthenticationProvider("some-class", null)
+      .build()
+
+    val stringForms = Seq(
+      conf.bigtableClientConfig.customAuthConfig.toString,
+      conf.bigtableClientConfig.toString,
+      conf.toString
+    )
+
+    stringForms.foreach { stringForm =>
+      assert(stringForm.contains("providerArgs: null"))
+    }
+  }
 }

@@ -66,9 +66,16 @@ case class CustomAuthConfig
       })
   }
 
+  // A caller of the RDD API can pass null provider arguments. Print that as "null"
+  // instead of failing, because this string is built inside log and error messages.
   override def debugString(): String =
     s"""CustomAuthConfig(
        | providerFQCN: $providerFQCN,
-       | providerArgs: ${providerArgs.map(kv => (kv._1, "*****"))}
+       | providerArgs: ${Option(providerArgs).map(_.map(kv => (kv._1, "*****"))).orNull}
        |)""".stripMargin
+
+  // The provider arguments can carry secrets, and the string that Scala generates for
+  // a case class would print them. Use the masked form instead, so that printing this
+  // config, or any class that contains it, does not reveal them.
+  override def toString: String = debugString()
 }

@@ -2,6 +2,8 @@
 
 ## Next
 
+* fix: mask custom authentication provider arguments in the connector's log and error messages, and stop printing the options map in the query plans of reads (a read now shows only its project, instance and table). Versions 0.7.0 to 0.10.2 could print these arguments in clear text.
+
 ## 0.10.2 - 2026-11-19
 
 * fix: relocate the remaining third-party classes in the shaded jars and stop bundling Conscrypt

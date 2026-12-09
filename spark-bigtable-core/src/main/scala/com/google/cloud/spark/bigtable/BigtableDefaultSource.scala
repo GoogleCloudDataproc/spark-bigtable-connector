@@ -163,6 +163,14 @@ case class BigtableRelation(
   override val schema: StructType =
     userSpecifiedSchema.getOrElse(catalog.toDataType)
 
+  // Spark uses this string in the query plans of every read, for example in explain()
+  // output and the Spark UI. The string that Scala generates for a case class would
+  // print every option value in `parameters`, so only name the table being read.
+  override def toString: String = {
+    val resources = clientKey.bigtableResourcesConfig
+    s"BigtableRelation(${resources.projectId}/${resources.instanceId}/$tableId)"
+  }
+
   /** If specified by the user, create a new table
    * (throw exception if a table with that name already exists).
    */
