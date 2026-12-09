@@ -227,6 +227,10 @@ case class BigtableTableCatalog(
   }
 
   def get(key: String): Option[String] = params.get(key)
+
+  // `params` is the full Spark options map, which can hold secrets such as custom
+  // credentials provider arguments, so it is left out of the string form.
+  override def toString: String = s"BigtableTableCatalog($name,$row,$sMap)"
 }
 
 @InterfaceAudience.Public
