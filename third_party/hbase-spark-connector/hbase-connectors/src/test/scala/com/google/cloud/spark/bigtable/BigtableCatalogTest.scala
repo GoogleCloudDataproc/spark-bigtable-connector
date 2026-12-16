@@ -122,6 +122,14 @@ class BigtableCatalogSuite extends AnyFunSuite with Logging {
     }
   }
 
+  test("toString leaves out the options map") {
+    val optionValue = "do-not-print-me"
+    val catalogWithOption = BigtableTableCatalog(parameters + ("some.option" -> optionValue))
+
+    assert(!catalogWithOption.toString.contains(optionValue))
+    assert(catalogWithOption.toString.startsWith("BigtableTableCatalog(htable,"))
+  }
+
   test("mismatch in number of row key columns") {
     // When using compound row keys, a binary-type column should have a fixed
     // length or be the last column in the row key.

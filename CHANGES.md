@@ -2,6 +2,8 @@
 
 ## Next
 
+* fix: mask custom auth provider arguments in logs and omit raw options from read query plans
+
 ## 0.10.2 - 2026-11-19
 
 * fix: relocate the remaining third-party classes in the shaded jars and stop bundling Conscrypt

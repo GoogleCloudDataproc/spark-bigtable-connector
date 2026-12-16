@@ -69,6 +69,8 @@ case class CustomAuthConfig
   override def debugString(): String =
     s"""CustomAuthConfig(
        | providerFQCN: $providerFQCN,
-       | providerArgs: ${providerArgs.map(kv => (kv._1, "*****"))}
+       | providerArgs: ${Option(providerArgs).map(_.map(kv => (kv._1, "*****"))).orNull}
        |)""".stripMargin
+
+  override def toString: String = debugString()
 }

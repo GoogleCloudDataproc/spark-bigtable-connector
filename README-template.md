@@ -455,6 +455,11 @@ val readDf = spark.read
   .option("spark.bigtable.auth.credentials_provider.args.another_param", "some-other-value")
 ```
 
+Avoid passing sensitive values directly in these options, since Spark may print
+write options in query plans unless matched by `spark.redaction.regex`. Instead,
+pass a reference (such as a Secret Manager secret name or file path) and load
+the value in your provider.
+
 ### Bigtable emulator support
 
 When using the connector locally, you can start a Bigtable emulator server and

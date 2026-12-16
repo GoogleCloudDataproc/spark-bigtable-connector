@@ -93,4 +93,41 @@ class BigtableSparkConfTest extends AnyFunSuite
     assert(conf.bigtableClientConfig.customAuthConfig.providerArgs.get("spark.bigtable.auth.credentials_provider.args.param1").contains("some-param"))
     assert(conf.bigtableClientConfig.customAuthConfig.providerArgs.get("spark.bigtable.auth.credentials_provider.args.param2").contains("another-param"))
   }
+
+  test("String forms mask custom auth provider arguments") {
+    val argKey = "spark.bigtable.auth.credentials_provider.args.param1"
+    val argValue = "do-not-print-me"
+
+    val conf = BigtableSparkConfBuilder()
+      .fromMap(
+        Map(
+          "spark.bigtable.auth.credentials_provider" -> "some-class",
+          argKey -> argValue
+        )
+      )
+      .setProjectId("some-project")
+      .setInstanceId("some-instance")
+      .build()
+
+    val stringForms = Seq(
+      conf.bigtableClientConfig.customAuthConfig.toString,
+      conf.bigtableClientConfig.toString,
+      conf.toString
+    )
+
+    stringForms.foreach { stringForm =>
+      assert(!stringForm.contains(argValue))
+      assert(stringForm.contains(s"$argKey -> *****"))
+    }
+  }
+
+  test("String forms print null provider arguments instead of failing") {
+    val conf = BigtableSparkConfBuilder()
+      .setProjectId("some-project")
+      .setInstanceId("some-instance")
+      .setCustomAuthenticationProvider("some-class", null)
+      .build()
+
+    assert(conf.toString.contains("providerArgs: null"))
+  }
 }
