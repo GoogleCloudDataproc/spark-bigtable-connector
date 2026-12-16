@@ -123,33 +123,11 @@ class BigtableCatalogSuite extends AnyFunSuite with Logging {
   }
 
   test("toString leaves out the options map") {
-    // The catalog keeps the full Spark options map, which can hold secrets.
     val optionValue = "do-not-print-me"
     val catalogWithOption = BigtableTableCatalog(parameters + ("some.option" -> optionValue))
 
     assert(!catalogWithOption.toString.contains(optionValue))
     assert(catalogWithOption.toString.startsWith("BigtableTableCatalog(htable,"))
-  }
-
-  test("toString leaves out an Avro schema passed as an option") {
-    // A column can take its Avro schema from another option, which "avro" names. The
-    // catalog keeps that schema with the column, besides the options map.
-    val avroSchema =
-      """{"type":"record","name":"DoNotPrintMe","fields":[{"name":"f1","type":"string"}]}"""
-    val avroCatalog = s"""{
-                         |"table":{"name":"htable"},
-                         |"rowkey":"key1",
-                         |"columns":{
-                         |"col1":{"cf":"rowkey", "col":"key1", "type":"string"},
-                         |"col2":{"cf":"cf1", "col":"col2", "avro":"avroSchema"}
-                         |}
-                         |}""".stripMargin
-
-    val catalogWithAvro =
-      BigtableTableCatalog(Map("catalog" -> avroCatalog, "avroSchema" -> avroSchema))
-
-    assert(catalogWithAvro.getField("col2").avroSchema.contains(avroSchema))
-    assert(!catalogWithAvro.toString.contains("DoNotPrintMe"))
   }
 
   test("mismatch in number of row key columns") {

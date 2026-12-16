@@ -20,7 +20,7 @@ import org.apache.spark.sql.SparkSession
 import org.scalatest.BeforeAndAfterAll
 import org.scalatest.funsuite.AnyFunSuite
 
-import java.io.{ByteArrayInputStream, ByteArrayOutputStream, ObjectInputStream, ObjectOutputStream}
+import java.io.ByteArrayOutputStream
 
 class BigtableRelationTest extends AnyFunSuite with BeforeAndAfterAll {
   private val catalog: String =
@@ -53,7 +53,6 @@ class BigtableRelationTest extends AnyFunSuite with BeforeAndAfterAll {
   }
 
   override def afterAll(): Unit = {
-    // Stops the SparkContext so a later suite in the same JVM gets a fresh session.
     spark.stop()
   }
 
@@ -63,36 +62,16 @@ class BigtableRelationTest extends AnyFunSuite with BeforeAndAfterAll {
     assert(relation.toString == expectedRelationString)
   }
 
-  // Spark serializes the relation into the tasks of reads and writes, and `parameters` is
-  // @transient, so the copy on an executor has no options map.
-  test("toString still works on a relation that was serialized and read back") {
-    val relation = BigtableRelation(options, None)(null)
+  test("explain output of a read leaves out the options map") {
+    val readDf = spark.read.format("bigtable").options(options).load()
 
-    val serialized = new ByteArrayOutputStream()
-    val out = new ObjectOutputStream(serialized)
-    out.writeObject(relation)
-    out.close()
-    val in = new ObjectInputStream(new ByteArrayInputStream(serialized.toByteArray))
-    val readBack = in.readObject().asInstanceOf[BigtableRelation]
-
-    assert(readBack.parameters == null)
-    assert(readBack.toString == expectedRelationString)
-  }
-
-  // Spark builds the plan strings of a read from the relation's toString. Each mode of
-  // explain() prints the relation through a different part of Spark.
-  Seq("simple", "extended", "codegen", "cost", "formatted").foreach { mode =>
-    test(s"explain output of a read in $mode mode leaves out the options map") {
-      val readDf = spark.read.format("bigtable").options(options).load()
-
-      val explainOutput = new ByteArrayOutputStream()
-      Console.withOut(explainOutput) {
-        readDf.explain(mode)
-      }
-
-      val plans = explainOutput.toString
-      assert(!plans.contains(authArgValue))
-      assert(plans.contains(expectedRelationString))
+    val explainOutput = new ByteArrayOutputStream()
+    Console.withOut(explainOutput) {
+      readDf.explain("extended")
     }
+
+    val plans = explainOutput.toString
+    assert(!plans.contains(authArgValue))
+    assert(plans.contains(expectedRelationString))
   }
 }

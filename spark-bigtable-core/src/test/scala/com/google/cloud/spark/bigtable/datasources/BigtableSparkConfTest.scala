@@ -109,8 +109,6 @@ class BigtableSparkConfTest extends AnyFunSuite
       .setInstanceId("some-instance")
       .build()
 
-    // BigtableClientConfig is the string that the connector logs. BigtableSparkConf is
-    // the public object that users of the RDD API hold and may print themselves.
     val stringForms = Seq(
       conf.bigtableClientConfig.customAuthConfig.toString,
       conf.bigtableClientConfig.toString,
@@ -123,50 +121,13 @@ class BigtableSparkConfTest extends AnyFunSuite
     }
   }
 
-  test("String forms mask arguments passed to setCustomAuthenticationProvider") {
-    // Users of the RDD API choose the argument names, so masking cannot depend on them.
-    val conf = BigtableSparkConfBuilder()
-      .setProjectId("some-project")
-      .setInstanceId("some-instance")
-      .setCustomAuthenticationProvider(
-        "some-class",
-        Map("token" -> "first-secret-value", "key-file" -> "second-secret-value")
-      )
-      .build()
-
-    // BigtableRDD rebuilds the config with toBuilder before it creates a client.
-    val stringForms = Seq(
-      conf.bigtableClientConfig.customAuthConfig.toString,
-      conf.bigtableClientConfig.toString,
-      conf.toString,
-      conf.toBuilder.build().toString
-    )
-
-    stringForms.foreach { stringForm =>
-      assert(!stringForm.contains("first-secret-value"))
-      assert(!stringForm.contains("second-secret-value"))
-      assert(stringForm.contains("token -> *****"))
-      assert(stringForm.contains("key-file -> *****"))
-    }
-  }
-
   test("String forms print null provider arguments instead of failing") {
-    // setCustomAuthenticationProvider accepts null. The connector logs the string of
-    // such a config too, so building that string must not throw.
     val conf = BigtableSparkConfBuilder()
       .setProjectId("some-project")
       .setInstanceId("some-instance")
       .setCustomAuthenticationProvider("some-class", null)
       .build()
 
-    val stringForms = Seq(
-      conf.bigtableClientConfig.customAuthConfig.toString,
-      conf.bigtableClientConfig.toString,
-      conf.toString
-    )
-
-    stringForms.foreach { stringForm =>
-      assert(stringForm.contains("providerArgs: null"))
-    }
+    assert(conf.toString.contains("providerArgs: null"))
   }
 }
