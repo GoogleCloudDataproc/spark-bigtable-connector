@@ -163,10 +163,23 @@ case class BigtableRelation(
   override val schema: StructType =
     userSpecifiedSchema.getOrElse(catalog.toDataType)
 
-  // Omit raw Spark options from query plan strings.
+  // Allowlist non-PII fields so auth args, row filters, and raw options stay out of query plans.
   override def toString: String = {
     val resources = clientKey.bigtableResourcesConfig
-    s"BigtableRelation(${resources.projectId}/${resources.instanceId}/$tableId)"
+    val scan = bigtableSparkConf.appConfig.sparkScanConfig
+    val details = Seq(
+      resources.appProfileId.map(id => s"appProfile=$id"),
+      clientKey.emulatorPort.map(port => s"emulatorPort=$port"),
+      scan.timeRangeStart.map(ms => s"timeRangeStart=$ms"),
+      scan.timeRangeEnd.map(ms => s"timeRangeEnd=$ms"),
+      if (!scan.pushDownRowKeyFilters) Some("pushDownRowKeyFilters=false") else None,
+      if (!scan.pushDownColumnFilters) Some("pushDownColumnFilters=false") else None,
+      if (scan.skipLargeRows) Some("skipLargeRows=true") else None,
+      scan.rowFilters.map(_ => "hasRowFilters=true")
+    ).flatten
+    val target = s"${resources.projectId}/${resources.instanceId}/$tableId"
+    if (details.isEmpty) s"BigtableRelation($target)"
+    else s"BigtableRelation($target, ${details.mkString(", ")})"
   }
 
   /** If specified by the user, create a new table

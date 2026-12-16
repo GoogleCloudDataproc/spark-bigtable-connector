@@ -16,6 +16,8 @@
 
 package com.google.cloud.spark.bigtable
 
+import com.google.cloud.bigtable.data.v2.models.Filters.FILTERS
+import com.google.common.io.BaseEncoding
 import org.apache.spark.sql.SparkSession
 import org.scalatest.BeforeAndAfterAll
 import org.scalatest.funsuite.AnyFunSuite
@@ -34,6 +36,9 @@ class BigtableRelationTest extends AnyFunSuite with BeforeAndAfterAll {
        |}""".stripMargin
 
   private val authArgValue = "do-not-print-me"
+  private val rowFilterValue = BaseEncoding.base64().encode(
+    FILTERS.value().range().startClosed("secret-start").endOpen("secret-end").toProto.toByteArray
+  )
 
   private val options: Map[String, String] = Map(
     "catalog" -> catalog,
@@ -56,14 +61,48 @@ class BigtableRelationTest extends AnyFunSuite with BeforeAndAfterAll {
     spark.stop()
   }
 
-  test("toString prints only the project, instance and table") {
+  test("toString prints project, instance and table without raw options") {
     val relation = BigtableRelation(options, None)(null)
 
     assert(relation.toString == expectedRelationString)
   }
 
-  test("explain output of a read leaves out the options map") {
-    val readDf = spark.read.format("bigtable").options(options).load()
+  test("toString includes non-PII read options and omits row filter values") {
+    val relation = BigtableRelation(
+      options ++ Map(
+        "spark.bigtable.app_profile.id" -> "my-profile",
+        "spark.bigtable.emulator.port" -> "1234",
+        "spark.bigtable.read.timerange.start.milliseconds" -> "100",
+        "spark.bigtable.read.timerange.end.milliseconds" -> "200",
+        "spark.bigtable.push.down.row.key.filters" -> "false",
+        "spark.bigtable.push.down.column.filters" -> "false",
+        "spark.bigtable.read.skip.large.rows" -> "true",
+        "spark.bigtable.read.row.filters" -> rowFilterValue
+      ),
+      None
+    )(null)
+
+    val actual = relation.toString
+    assert(!actual.contains(authArgValue))
+    assert(!actual.contains(rowFilterValue))
+    assert(
+      actual == "BigtableRelation(fake-project-id/fake-instance-id/tableName, " +
+        "appProfile=my-profile, emulatorPort=1234, timeRangeStart=100, timeRangeEnd=200, " +
+        "pushDownRowKeyFilters=false, pushDownColumnFilters=false, skipLargeRows=true, " +
+        "hasRowFilters=true)"
+    )
+  }
+
+  test("explain output includes non-PII options and omits auth args and row filters") {
+    val readDf = spark.read
+      .format("bigtable")
+      .options(
+        options ++ Map(
+          "spark.bigtable.app_profile.id" -> "my-profile",
+          "spark.bigtable.read.row.filters" -> rowFilterValue
+        )
+      )
+      .load()
 
     val explainOutput = new ByteArrayOutputStream()
     Console.withOut(explainOutput) {
@@ -72,6 +111,12 @@ class BigtableRelationTest extends AnyFunSuite with BeforeAndAfterAll {
 
     val plans = explainOutput.toString
     assert(!plans.contains(authArgValue))
-    assert(plans.contains(expectedRelationString))
+    assert(!plans.contains(rowFilterValue))
+    assert(
+      plans.contains(
+        "BigtableRelation(fake-project-id/fake-instance-id/tableName, " +
+          "appProfile=my-profile, hasRowFilters=true)"
+      )
+    )
   }
 }
