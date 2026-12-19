@@ -1,5 +1,7 @@
 # Release Notes
 
+## Next
+
 ## 0.10.3 - 2026-12-19
 
 * fix: mask custom auth provider arguments in logs and omit raw options from read query plans
