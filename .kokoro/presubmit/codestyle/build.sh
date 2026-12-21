@@ -29,7 +29,7 @@ cd ${KOKORO_ARTIFACTS_DIR}/github/spark-bigtable-connector
 
 GJF_JAR="${KOKORO_GFILE_DIR}/google-java-format-1.7-all-deps.jar"
 if [[ ! -f "${GJF_JAR}" ]]; then
-  GJF_JAR="$(mktemp -t google-java-format-1.7-all-deps.XXXXXX.jar)"
+  GJF_JAR="$(mktemp -t google-java-format-1.7-all-deps.XXXXXX)"
   trap 'rm -f "${GJF_JAR}"' EXIT
   curl -fsSL \
     "https://github.com/google/google-java-format/releases/download/google-java-format-1.7/google-java-format-1.7-all-deps.jar" \

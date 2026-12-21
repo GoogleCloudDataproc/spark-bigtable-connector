@@ -28,23 +28,25 @@ mkdir -p ${SECRET_LOCATION}
 for key in $(echo ${SECRET_MANAGER_KEYS} | sed "s/,/ /g")
 do
   msg "Retrieving secret ${key}"
+  status=0
   if [[ "${KOKORO_JOB_CLUSTER}" == "RBE" ]]; then
     gcloud secrets versions access latest \
       --project cloud-devrel-kokoro-resources \
-      --secret ${key} > \
-      "${SECRET_LOCATION}/${key}"
+      --secret "${key}" > \
+      "${SECRET_LOCATION}/${key}" || status=$?
   else
     docker run --entrypoint=gcloud \
-      --volume=${KOKORO_GFILE_DIR}:${KOKORO_GFILE_DIR} \
+      --volume="${KOKORO_GFILE_DIR}:${KOKORO_GFILE_DIR}" \
       gcr.io/google.com/cloudsdktool/cloud-sdk \
       secrets versions access latest \
       --project cloud-devrel-kokoro-resources \
-      --secret ${key} > \
-      "${SECRET_LOCATION}/${key}"
+      --secret "${key}" > \
+      "${SECRET_LOCATION}/${key}" || status=$?
   fi
-  if [[ $? == 0 ]]; then
+  if [[ ${status} -eq 0 ]]; then
     msg "Secret written to ${SECRET_LOCATION}/${key}"
   else
     msg "Error retrieving secret ${key}"
+    exit "${status}"
   fi
 done

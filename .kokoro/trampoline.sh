@@ -29,7 +29,7 @@ set -eo pipefail
 if [[ "${KOKORO_JOB_CLUSTER}" == "RBE" ]]; then
   export KOKORO_ROOT="${KOKORO_ROOT:-/tmpfs}"
   export JAVA_TOOL_OPTIONS="${JAVA_TOOL_OPTIONS:+$JAVA_TOOL_OPTIONS }-XX:-UseContainerSupport"
-  $(dirname $0)/populate-secrets.sh # Secret Manager secrets.
+  "$(dirname "$0")/populate-secrets.sh" # Secret Manager secrets.
   chmod +x "${KOKORO_ARTIFACTS_DIR}/${TRAMPOLINE_BUILD_FILE}"
   exec "${KOKORO_ARTIFACTS_DIR}/${TRAMPOLINE_BUILD_FILE}"
 fi
